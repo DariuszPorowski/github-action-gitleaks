@@ -4,6 +4,11 @@
 [![GitHub - release](https://img.shields.io/github/v/release/DariuszPorowski/github-action-gitleaks?style=flat-square)](https://github.com/DariuszPorowski/github-action-gitleaks/releases/latest)
 [![GitHub - license](https://img.shields.io/github/license/DariuszPorowski/github-action-gitleaks?style=flat-square)](https://github.com/DariuszPorowski/github-action-gitleaks/blob/main/LICENSE)
 
+> [!WARNING]
+> **This action will be deprecated at the end of 2026.** The repository will be archived on January 1, 2027, and the action will no longer be maintained.
+>
+> This decision follows the [upstream Gitleaks announcement](https://github.com/gitleaks/gitleaks/blob/master/README.md): Gitleaks is feature-complete, and future releases will be limited to security patches.
+
 This GitHub Action allows you to run [Gitleaks](https://github.com/gitleaks/gitleaks) in your CI/CD workflow.
 
 > ⚠️ `v2` of this GitHub Action supports only the latest version of Gitleaks from v8 release.
