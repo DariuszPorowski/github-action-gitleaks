@@ -1,3 +1,4 @@
+---
 name: Gitleaks Scanner
 description: Run Gitleaks in your CI/CD workflow
 branding:

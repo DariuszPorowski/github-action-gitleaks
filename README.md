@@ -66,9 +66,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Run Gitleaks
         id: gitleaks
@@ -77,7 +78,7 @@ jobs:
           fail: false
 
       - name: Post PR comment
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         if: ${{ steps.gitleaks.outputs.exitcode == 1 && github.event_name == 'pull_request' }}
         with:
           github-token: ${{ github.token }}
@@ -105,9 +106,10 @@ jobs:
 
 ```yaml
 - name: Checkout
-  uses: actions/checkout@v4
+  uses: actions/checkout@v7
   with:
     fetch-depth: 0
+    persist-credentials: false
 
 - name: Run Gitleaks
   id: gitleaks
@@ -141,9 +143,10 @@ jobs:
 
 ```yaml
 - name: Checkout
-  uses: actions/checkout@v4
+  uses: actions/checkout@v7
   with:
     fetch-depth: 0
+    persist-credentials: false
 
 - name: Run Gitleaks
   id: gitleaks

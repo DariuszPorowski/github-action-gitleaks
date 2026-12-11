@@ -1,6 +1,6 @@
 # Please see the documentation for all configuration options:
 # https://docs.github.com/github/administering-a-repository/configuration-options-for-dependency-updates
-
+---
 version: 2
 updates:
   # https://docs.github.com/en/code-security/dependabot/working-with-dependabot/keeping-your-actions-up-to-date-with-dependabot
@@ -10,7 +10,7 @@ updates:
     schedule:
       interval: daily
     commit-message:
-      prefix: "⬆️ github-actions"
+      prefix: ci
       include: scope
     labels:
       - dependencies
@@ -21,7 +21,7 @@ updates:
     schedule:
       interval: daily
     commit-message:
-      prefix: "⬆️ docker"
+      prefix: build
       include: scope
     labels:
       - dependencies

@@ -24,14 +24,14 @@ jobs:
     steps:
       - name: 🥇 Update release to the latest
         id: gh-release
-        uses: softprops/action-gh-release@v3
+        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
         with:
           prerelease: false
           token: ${{ github.token }}
 
       - name: 🥇 Update the major tag to include the ${{ env.TAG_NAME }} changes
         id: major-tag
-        uses: actions/publish-action@v0.4.0
+        uses: actions/publish-action@23f4c6f12633a2da8f44938b71fde9afec138fb4 # v0.4.0
         with:
           source-tag: ${{ env.TAG_NAME }}
           token: ${{ github.token }}

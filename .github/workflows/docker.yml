@@ -21,14 +21,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Get repo owner
-        uses: actions/github-script@v9
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         id: repo_owner
         with:
           result-encoding: string
           script: return context.repo.owner.toLowerCase()
 
       - name: Get repo name
-        uses: actions/github-script@v9
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         id: repo_name
         with:
           result-encoding: string
@@ -64,7 +64,7 @@ jobs:
 
       - name: Checkout Git repo
         if: ${{ steps.upgrade.outputs.upgrade == 'true' }}
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # - name: Update config to the release version
       #   if: ${{ steps.upgrade.outputs.upgrade == 'true' }}
@@ -72,7 +72,7 @@ jobs:
       #     curl --output "${GITHUB_WORKSPACE}/.gitleaks/gitleaks.toml" https://raw.githubusercontent.com/zricethezav/gitleaks/${{ steps.gitleaks_latest_release.outputs.tag }}/config/gitleaks.toml
 
       - name: Login to ghcr.io
-        uses: docker/login-action@v4.8.0
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         if: ${{ steps.upgrade.outputs.upgrade == 'true' }}
         with:
           registry: ghcr.io
@@ -80,7 +80,7 @@ jobs:
           password: ${{ github.token }}
 
       - name: Prepare Docker image metadata
-        uses: docker/metadata-action@v6
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         if: ${{ steps.upgrade.outputs.upgrade == 'true' }}
         with:
           images: "ghcr.io/${{ steps.repo_owner.outputs.result }}/${{ steps.repo_name.outputs.result }}"
@@ -93,7 +93,7 @@ jobs:
 
       - name: Build and push Docker image
         if: ${{ steps.upgrade.outputs.upgrade == 'true' }}
-        uses: docker/build-push-action@v7
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           tags: ${{ steps.docker_image_metadata.outputs.tags }}
           labels: ${{ steps.docker_image_metadata.outputs.labels }}
