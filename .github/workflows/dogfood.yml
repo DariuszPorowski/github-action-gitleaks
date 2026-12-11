@@ -11,7 +11,7 @@ jobs:
   ghdiag:
     name: Run GitHub diagnostic
     if: ${{ vars.ACTIONS_RUNNER_DEBUG || vars.ACTIONS_STEP_DEBUG }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     steps:
       - name: Dump
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
@@ -27,7 +27,7 @@ jobs:
       - run: printenv
 
   gitleaks:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     name: Run Gitleaks
     steps:
       - name: Checkout
