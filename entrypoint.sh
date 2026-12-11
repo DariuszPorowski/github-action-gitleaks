@@ -85,8 +85,10 @@ command+=$(arg '--follow-symlinks' "${INPUT_FOLLOW_SYMLINKS}")
 if [[ "${GITHUB_EVENT_NAME}" == "pull_request" ]]; then
   command+=$(arg '--source %s' "${GITHUB_WORKSPACE}")
 
-  base_sha=$(git rev-parse "refs/remotes/origin/${GITHUB_BASE_REF}")
-  head_sha=$(git rev-list --no-merges -n 1 "refs/remotes/pull/${GITHUB_REF_NAME}")
+  if ! base_sha=$(git rev-parse --verify "${GITHUB_SHA}^1") || ! head_sha=$(git rev-parse --verify "${GITHUB_SHA}^2"); then
+    echo "::error::Unable to resolve pull request base and head commits from GITHUB_SHA"
+    exit 1
+  fi
   command+=$(arg '--log-opts "%s"' "--no-merges --first-parent ${base_sha}...${head_sha}")
 else
   command+=$(arg '--log-opts "%s"' "${INPUT_LOG_OPTS}")
