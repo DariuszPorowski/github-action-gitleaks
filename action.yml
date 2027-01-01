@@ -1,6 +1,6 @@
 ---
 name: Gitleaks Scanner
-description: Run Gitleaks in your CI/CD workflow
+description: Retired January 1, 2027. Runs Gitleaks v8.30.1 without further updates.
 branding:
   color: purple
   icon: shield
@@ -9,7 +9,7 @@ inputs:
     description: "Path to source (relative to $GITHUB_WORKSPACE) (default: $GITHUB_WORKSPACE)"
     required: false
   config:
-    description: "Config file path (relative to $GITHUB_WORKSPACE) (default build-in: /.gitleaks/UDMSecretChecks.toml)"
+    description: "Config file relative to $GITHUB_WORKSPACE (default: bundled /.gitleaks/UDMSecretChecks.toml)"
     required: false
     default: "/.gitleaks/UDMSecretChecks.toml"
   report_format:
@@ -17,7 +17,7 @@ inputs:
     required: false
     default: "json"
   no_git:
-    description: "Treat git repos as plain directories and scan those file (default: <not set>)"
+    description: "Scan files instead of Git history outside pull_request events (default: false)"
     required: false
   baseline_path:
     description: "Path to baseline with issues that can be ignored (relative to $GITHUB_WORKSPACE) (default: <not set>)"
@@ -27,7 +27,7 @@ inputs:
     required: false
     default: "true"
   fail:
-    description: "Fail if secrets founded (default: true)"
+    description: "Fail the step when Gitleaks finds secrets (default: true)"
     required: false
     default: "true"
   verbose:
@@ -55,15 +55,15 @@ inputs:
     default: "false"
 
 outputs:
-  exitcode: # id of output
-    description: "Success for failure value from scan"
-  result: # id of output
+  exitcode:
+    description: "Gitleaks exit code before applying the fail input"
+  result:
     description: "Gitleaks result summary"
-  output: # id of output
+  output:
     description: "Gitleaks log output"
-  command: # id of output
+  command:
     description: "Gitleaks executed command"
-  report: # id of output
+  report:
     description: "Report file path"
 
 runs:

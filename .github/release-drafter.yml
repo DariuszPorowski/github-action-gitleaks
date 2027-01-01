@@ -1,10 +1,21 @@
 ---
-name-template: v$RESOLVED_VERSION
+name-template: v$RESOLVED_VERSION (final release)
 tag-template: v$RESOLVED_VERSION
 footer: |
 
-  See details of all code changes: https://github.com/$OWNER/$REPOSITORY/compare/$PREVIOUS_TAG...v$RESOLVED_VERSION since previous release.
+  [Full changelog](https://github.com/$OWNER/$REPOSITORY/compare/$PREVIOUS_TAG...$RESOLVED_TAG)
 template: |
+  > [!WARNING]
+  > **This is the final release of Gitleaks Scanner.** Maintenance ended on January 1, 2027.
+  > There will be no further fixes, security updates, or rule updates for this action.
+
+  Unlike `v2`, `v3` uses a fixed Gitleaks v8.30.1 image instead of `latest`.
+  The action warns on every run and continues scanning. Custom `exit_code` and
+  `max_decode_depth` values now take effect instead of being reset to zero.
+  Paths and `log_opts` are passed literally, without shell expansion.
+
+  [Migration options](https://github.com/$OWNER/$REPOSITORY#migration)
+
   ## 🔄️ What's Changed
 
   $CHANGES
@@ -51,29 +62,3 @@ exclude-labels:
   - skip-changelog
 change-template: "- $CHANGE_TITLE @$CHANGE_AUTHOR ($CHANGE_REFERENCE)"
 change-title-escapes: '\<*_&' # You can add # and @ to disable mentions, and add ` to disable code blocks.
-version-resolver:
-  major:
-    labels:
-      - major
-      - breaking
-  minor:
-    labels:
-      - minor
-      - feature
-      - enhancement
-  patch:
-    labels:
-      - patch
-      - fix
-      - bugfix
-      - bug
-      - maintenance
-      - chore
-      - doc
-      - docs
-      - documentation
-      - deps
-      - dependencies
-      - security
-  default: patch
-# TODO autolabeler https://github.com/release-drafter/release-drafter/#autolabeler

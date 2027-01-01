@@ -1,48 +1,23 @@
 #!/bin/bash
 
-set +e
+echo "::warning::Gitleaks Scanner retired on January 1, 2027. v3 is the final release and will not receive security updates. See https://github.com/DariuszPorowski/github-action-gitleaks#migration"
 
-function arg() {
-  local _format="${1}"
-  local _val="${2}"
-
-  if [[ "${#_val}" == 0 || "${_val}" == "false" ]]; then
-    return
-  fi
-
-  printf " ${_format}" "${_val}"
-}
-
-function default() {
-  local _default="${1}"
-  local _result="${2}"
-  local _val="${3}"
-  local _defaultifnotset="${4}"
-
-  if [[ "${_defaultifnotset}" == "true" ]]; then
-    if [ "${#_val}" = 0 ]; then
-      echo "${_default}"
-      return
-    fi
-  fi
-
-  if [[ "${_val}" != "${_default}" ]]; then
-    echo "${_result}"
-  else
-    echo "${_val}"
-  fi
-}
-
-INPUT_SOURCE=$(default "${GITHUB_WORKSPACE}" "${GITHUB_WORKSPACE}/${INPUT_SOURCE}" "${INPUT_SOURCE}" 'true')
-INPUT_CONFIG=$(default "/.gitleaks/UDMSecretChecks.toml" "${GITHUB_WORKSPACE}/${INPUT_CONFIG}" "${INPUT_CONFIG}" 'true')
-INPUT_REPORT_FORMAT=$(default 'json' "${INPUT_REPORT_FORMAT}" "${INPUT_REPORT_FORMAT}" 'true')
-INPUT_REDACT=$(default 'true' 'false' "${INPUT_REDACT}" 'true')
-INPUT_FAIL=$(default 'true' 'false' "${INPUT_FAIL}" 'true')
-INPUT_VERBOSE=$(default 'true' 'false' "${INPUT_VERBOSE}" 'true')
-INPUT_LOG_LEVEL=$(default 'info' "${INPUT_LOG_LEVEL}" "${INPUT_LOG_LEVEL}" 'true')
-INPUT_EXIT_CODE=$(default '1' '0' "${INPUT_EXIT_CODE}" 'true')
-INPUT_MAX_DECODE_DEPTH=$(default '0' '0' "${INPUT_MAX_DECODE_DEPTH}" 'true')
-INPUT_FOLLOW_SYMLINKS=$(default 'false' 'true' "${INPUT_FOLLOW_SYMLINKS}" 'true')
+INPUT_SOURCE=${INPUT_SOURCE:-$GITHUB_WORKSPACE}
+if [[ "${INPUT_SOURCE}" != "${GITHUB_WORKSPACE}" ]]; then
+  INPUT_SOURCE="${GITHUB_WORKSPACE}/${INPUT_SOURCE}"
+fi
+INPUT_CONFIG=${INPUT_CONFIG:-/.gitleaks/UDMSecretChecks.toml}
+if [[ "${INPUT_CONFIG}" != "/.gitleaks/UDMSecretChecks.toml" ]]; then
+  INPUT_CONFIG="${GITHUB_WORKSPACE}/${INPUT_CONFIG}"
+fi
+INPUT_REPORT_FORMAT=${INPUT_REPORT_FORMAT:-json}
+INPUT_REDACT=${INPUT_REDACT:-true}
+INPUT_FAIL=${INPUT_FAIL:-true}
+INPUT_VERBOSE=${INPUT_VERBOSE:-true}
+INPUT_LOG_LEVEL=${INPUT_LOG_LEVEL:-info}
+INPUT_EXIT_CODE=${INPUT_EXIT_CODE:-1}
+INPUT_MAX_DECODE_DEPTH=${INPUT_MAX_DECODE_DEPTH:-0}
+INPUT_FOLLOW_SYMLINKS=${INPUT_FOLLOW_SYMLINKS:-false}
 
 echo "----------------------------------"
 echo "INPUT PARAMETERS"
@@ -67,73 +42,72 @@ echo "git config --global --add safe.directory ${GITHUB_WORKSPACE}"
 git config --global --add safe.directory "${GITHUB_WORKSPACE}"
 echo "----------------------------------"
 
-command="gitleaks detect"
+command=(gitleaks detect)
 if [ -f "${INPUT_CONFIG}" ]; then
-  command+=$(arg '--config %s' "${INPUT_CONFIG}")
+  command+=(--config "${INPUT_CONFIG}")
 fi
 
-command+=$(arg '--baseline-path %s' "${INPUT_BASELINE_PATH}")
-command+=$(arg '--report-format %s' "${INPUT_REPORT_FORMAT}")
-command+=$(arg '--redact' "${INPUT_REDACT}")
-command+=$(arg '--verbose' "${INPUT_VERBOSE}")
-command+=$(arg '--log-level %s' "${INPUT_LOG_LEVEL}")
-command+=$(arg '--report-path %s' "${GITHUB_WORKSPACE}/gitleaks-report.${INPUT_REPORT_FORMAT}")
-command+=$(arg '--exit-code %d' "${INPUT_EXIT_CODE}")
-command+=$(arg '--max-decode-depth %d' "${INPUT_MAX_DECODE_DEPTH}")
-command+=$(arg '--follow-symlinks' "${INPUT_FOLLOW_SYMLINKS}")
+[[ -n "${INPUT_BASELINE_PATH}" ]] && command+=(--baseline-path "${INPUT_BASELINE_PATH}")
+command+=(--report-format "${INPUT_REPORT_FORMAT}")
+[[ "${INPUT_REDACT}" == "true" ]] && command+=(--redact)
+[[ "${INPUT_VERBOSE}" == "true" ]] && command+=(--verbose)
+command+=(--log-level "${INPUT_LOG_LEVEL}")
+command+=(--report-path "${GITHUB_WORKSPACE}/gitleaks-report.${INPUT_REPORT_FORMAT}")
+command+=(--exit-code "${INPUT_EXIT_CODE}")
+command+=(--max-decode-depth "${INPUT_MAX_DECODE_DEPTH}")
+[[ "${INPUT_FOLLOW_SYMLINKS}" == "true" ]] && command+=(--follow-symlinks)
 
 if [[ "${GITHUB_EVENT_NAME}" == "pull_request" ]]; then
-  command+=$(arg '--source %s' "${GITHUB_WORKSPACE}")
+  command+=(--source "${GITHUB_WORKSPACE}")
 
   if ! base_sha=$(git rev-parse --verify "${GITHUB_SHA}^1") || ! head_sha=$(git rev-parse --verify "${GITHUB_SHA}^2"); then
     echo "::error::Unable to resolve pull request base and head commits from GITHUB_SHA"
     exit 1
   fi
-  command+=$(arg '--log-opts "%s"' "--no-merges --first-parent ${base_sha}...${head_sha}")
+  command+=(--log-opts "--no-merges --first-parent ${base_sha}...${head_sha}")
 else
-  command+=$(arg '--log-opts "%s"' "${INPUT_LOG_OPTS}")
-  command+=$(arg '--source %s' "${INPUT_SOURCE}")
-  command+=$(arg '--no-git' "${INPUT_NO_GIT}")
+  [[ -n "${INPUT_LOG_OPTS}" ]] && command+=(--log-opts "${INPUT_LOG_OPTS}")
+  command+=(--source "${INPUT_SOURCE}")
+  [[ "${INPUT_NO_GIT}" == "true" ]] && command+=(--no-git)
 fi
 
 echo "Running gitleaks $(gitleaks version)"
 echo "----------------------------------"
-echo "${command}"
+printf -v command_text '%q ' "${command[@]}"
+command_text=${command_text% }
+echo "${command_text}"
 
-OUTPUT=$(eval "${command}")
+OUTPUT=$("${command[@]}")
 exitcode=$?
 
 if [ ${exitcode} -eq 0 ]; then
   GITLEAKS_RESULT="✅ SUCCESS! Your code is good to go"
-elif [ ${exitcode} -eq 1 ]; then
+elif [[ "${exitcode}" == "${INPUT_EXIT_CODE}" ]]; then
   GITLEAKS_RESULT="❌ STOP! Gitleaks encountered leaks or error"
 else
-  GITLEAKS_RESULT="Gitleaks unknown error"
+  GITLEAKS_RESULT="Gitleaks scan failed (exit code ${exitcode})"
 fi
 
 echo "----------------------------------"
-echo -e "${OUTPUT}"
+printf '%s\n' "${OUTPUT}"
 
 EOF=$(dd if=/dev/urandom bs=15 count=1 status=none | base64)
-echo "output<<$EOF" >>"$GITHUB_OUTPUT"
-echo -e "${OUTPUT}" >>"$GITHUB_OUTPUT"
-echo "$EOF" >>"$GITHUB_OUTPUT"
-echo "report=gitleaks-report.${INPUT_REPORT_FORMAT}" >>"$GITHUB_OUTPUT"
-echo "result=${GITLEAKS_RESULT}" >>"$GITHUB_OUTPUT"
-echo "command=${command}" >>"$GITHUB_OUTPUT"
-echo "exitcode=${exitcode}" >>"$GITHUB_OUTPUT"
-echo -e "Gitleaks Summary: ${GITLEAKS_RESULT}\n" >>"$GITHUB_STEP_SUMMARY"
-echo -e "${OUTPUT}" >>"$GITHUB_STEP_SUMMARY"
+{
+  echo "output<<$EOF"
+  printf '%s\n' "${OUTPUT}"
+  echo "$EOF"
+  echo "report=gitleaks-report.${INPUT_REPORT_FORMAT}"
+  echo "result=${GITLEAKS_RESULT}"
+  echo "command=${command_text}"
+  echo "exitcode=${exitcode}"
+} >>"$GITHUB_OUTPUT"
+printf 'Gitleaks Summary: %s\n\n%s\n' "${GITLEAKS_RESULT}" "${OUTPUT}" >>"$GITHUB_STEP_SUMMARY"
 
 if [ ${exitcode} -eq 0 ]; then
   echo "::notice::${GITLEAKS_RESULT}"
-elif [ ${exitcode} -eq 1 ]; then
-  if [ "${INPUT_FAIL}" = "true" ]; then
-    echo "::error::${GITLEAKS_RESULT}"
-  else
-    echo "::warning::${GITLEAKS_RESULT}"
-    exit 0
-  fi
+elif [[ "${exitcode}" == "${INPUT_EXIT_CODE}" && "${INPUT_FAIL}" == "false" ]]; then
+  echo "::warning::${GITLEAKS_RESULT}"
+  exit 0
 else
   echo "::error::${GITLEAKS_RESULT}"
 fi
