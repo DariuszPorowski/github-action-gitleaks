@@ -1,6 +1,6 @@
 name: dog food - tests
 
-on: [push, pull_request, pull_request_target, workflow_dispatch]
+on: [push, pull_request, workflow_dispatch]
 
 # Allow one concurrent deployment
 concurrency:
@@ -8,52 +8,39 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  ghdiag:
-    name: Run GitHub diagnostic
-    if: ${{ vars.ACTIONS_RUNNER_DEBUG || vars.ACTIONS_STEP_DEBUG }}
-    runs-on: ubuntu-26.04
-    steps:
-      - name: Dump
-        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
-        with:
-          script: |
-            core.debug('!!! START github START !!!')
-            core.info(JSON.stringify(github, null, '  '))
-            core.debug('!!! END github END !!!')
-
-            core.debug('!!! START context START !!!')
-            core.info(JSON.stringify(context, null, '  '))
-            core.debug('!!! END context END !!!')
-      - run: printenv
-
   gitleaks:
     runs-on: ubuntu-26.04
     name: Run Gitleaks
+    permissions:
+      contents: read
+      security-events: write
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Run Gitleaks
         id: gitleaks
         uses: ./
         with:
           report_format: sarif
+          exit_code: 2
           fail: false
 
-      - name: Get the output from the gitleaks step
-        run: |
-          echo "exitcode: ${{ steps.gitleaks.outputs.exitcode }}"
-          echo "result: ${{ steps.gitleaks.outputs.result }}"
-          echo "command: ${{ steps.gitleaks.outputs.command }}"
-          echo "report: ${{ steps.gitleaks.outputs.report }}"
-          echo "output: ${GITLEAKS_OUTPUT}"
+      - name: Check the scan exit code against the SARIF findings
         env:
-          GITLEAKS_OUTPUT: ${{ steps.gitleaks.outputs.output }}
+          EXIT_CODE: ${{ steps.gitleaks.outputs.exitcode }}
+          REPORT: ${{ steps.gitleaks.outputs.report }}
+        run: |
+          jq -e --arg code "$EXIT_CODE" '
+            .runs[0].results | type == "array" and
+            (if length > 0 then $code == "2" else $code == "0" end)
+          ' "$REPORT"
 
       - name: Upload SARIF report
-        if: ${{ steps.gitleaks.outputs.exitcode == 1 }}
+        if: steps.gitleaks.outputs.exitcode == '2'
         uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           sarif_file: ${{ steps.gitleaks.outputs.report }}

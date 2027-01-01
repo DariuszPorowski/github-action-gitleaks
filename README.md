@@ -1,188 +1,158 @@
-# GitHub Action for Gitleaks
-
-[![GitHub - marketplace](https://img.shields.io/badge/marketplace-gitleaks--scanner-blue?logo=github&style=flat-square)](https://github.com/marketplace/actions/gitleaks-scanner)
-[![GitHub - release](https://img.shields.io/github/v/release/DariuszPorowski/github-action-gitleaks?style=flat-square)](https://github.com/DariuszPorowski/github-action-gitleaks/releases/latest)
-[![GitHub - license](https://img.shields.io/github/license/DariuszPorowski/github-action-gitleaks?style=flat-square)](https://github.com/DariuszPorowski/github-action-gitleaks/blob/main/LICENSE)
+# GitHub Action for Gitleaks (retired)
 
 > [!WARNING]
-> **This action will be deprecated at the end of 2026.** The repository will be archived on January 1, 2027, and the action will no longer be maintained.
->
-> This decision follows the [upstream Gitleaks announcement](https://github.com/gitleaks/gitleaks/blob/master/README.md): Gitleaks is feature-complete, and future releases will be limited to security patches.
+> **This action retired on January 1, 2027. [v3.0.0](https://github.com/DariuszPorowski/github-action-gitleaks/releases/tag/v3.0.0) is the final release.**
+> No version of this action will receive bug fixes, security patches, or rule updates.
+> The repository is intended as a read-only archive. [Migrate existing workflows](#migration) rather than adopting this action.
 
-This GitHub Action allows you to run [Gitleaks](https://github.com/gitleaks/gitleaks) in your CI/CD workflow.
+This Docker action runs [Gitleaks](https://github.com/gitleaks/gitleaks) in GitHub Actions.
+The retirement follows the [upstream announcement](https://github.com/gitleaks/gitleaks#readme) that Gitleaks is feature-complete and will receive security patches only.
 
-> ⚠️ `v2` of this GitHub Action supports only the latest version of Gitleaks from v8 release.
+## Migration
+
+For Git history scans, use the [Gitleaks CLI](https://github.com/gitleaks/gitleaks#usage) (`gitleaks git`) or the [official Gitleaks action](https://github.com/gitleaks/gitleaks-action). The official action has different configuration and outputs, and requires a license key for organization repositories. The upstream maintainer is also developing [Betterleaks](https://github.com/betterleaks/betterleaks).
+
+If you rely on the bundled Microsoft CredScan rules, copy [UDMSecretChecks.toml](.gitleaks/UDMSecretChecks.toml) into your repository and pass its path with `--config` or `GITLEAKS_CONFIG`. It extends the Gitleaks defaults. Check your scan range, failure conditions, and report consumers before removing the old step.
+
+## Final v3 release
+
+Existing workflows can use `DariuszPorowski/github-action-gitleaks@v3` or `@v3.0.0`. The `v2` tag stays on its existing release. Changing to `v3` keeps the same input and output names, with these differences:
+
+- `v3` pins the [Gitleaks v8.30.1](https://github.com/gitleaks/gitleaks/releases/tag/v8.30.1) image by digest. Unlike `v2`, it does not pull `latest` or pick up upstream patches.
+- Each run emits a retirement warning. The warning itself does not fail the step.
+- Custom `exit_code` and `max_decode_depth` values are honored instead of being reset to zero. Workflows with a custom nonzero `exit_code` can now fail on findings as intended.
+- Paths and `log_opts` are passed as literal arguments. Remove shell quoting around paths with spaces. The `command` output now shows shell-escaped arguments.
+
+The following reference is for existing workflows on Linux runners with Docker.
 
 ## Inputs
 
-| Name             | Required |  Type  | Default value                   | Description                                                                      |
-|------------------|:--------:|:------:|---------------------------------|----------------------------------------------------------------------------------|
-| source           |  false   | string | $GITHUB_WORKSPACE               | Path to source (relative to $GITHUB_WORKSPACE)                                   |
-| config           |  false   | string | /.gitleaks/UDMSecretChecks.toml | Config file path (relative to $GITHUB_WORKSPACE)                                 |
-| baseline_path    |  false   | string | *not set*                       | Path to baseline with issues that can be ignored (relative to $GITHUB_WORKSPACE) |
-| report_format    |  false   | string | json                            | Report file format: json, csv, sarif                                             |
-| no_git           |  false   |  bool  | *not set*                       | Treat git repos as plain directories and scan those file                         |
-| redact           |  false   |  bool  | true                            | Redact secrets from log messages and leaks                                       |
-| fail             |  false   |  bool  | true                            | Fail if secrets founded                                                          |
-| verbose          |  false   |  bool  | true                            | Show verbose output from scan                                                    |
-| log_level        |  false   | string | info                            | Log level (trace, debug, info, warn, error, fatal)                               |
-| exit_code        |  false   |  int   | 1                               | Exit code when leaks have been encountered                                       |
-| log_opts         |  false   | string | *not set*                       | Exit code when leaks have been encountered                                       |
-| max_decode_depth |  false   |  int   | 0                               | Allow recursive decoding up to this depth (default "0", no decoding is done)     |
-| follow_symlinks  |  false   |  bool  | false                           | Scan files that are symlinks to other files                                      |
+| Name | Default | Description |
+|------|---------|-------------|
+| `source` | `$GITHUB_WORKSPACE` | Directory relative to the workspace to scan. |
+| `config` | `/.gitleaks/UDMSecretChecks.toml` | Bundled rules. To use your own file, specify its path relative to the workspace. |
+| `baseline_path` | Not set | Path to a baseline report of findings to ignore. |
+| `report_format` | `json` | Report format: `json`, `csv`, or `sarif`. |
+| `no_git` | `false` | Scan the directory contents instead of Git history. |
+| `redact` | `true` | Redact secrets from logs and standard output. |
+| `fail` | `true` | Fail the step on the configured finding exit code. Set to `false` to keep the code in `outputs.exitcode` without failing the step. |
+| `verbose` | `true` | Include verbose scan output. |
+| `log_level` | `info` | Log level: `trace`, `debug`, `info`, `warn`, `error`, or `fatal`. |
+| `exit_code` | `1` | Gitleaks exit code for findings. Use a code such as `2` to distinguish findings from scan errors that exit with `1`. |
+| `log_opts` | Not set | Options passed to `git log` for history scans. |
+| `max_decode_depth` | `0` | Maximum recursive decoding depth. Zero disables decoding. |
+| `follow_symlinks` | `false` | Follow file symlinks. |
 
-> ⚠️ The solution provides predefined configuration (See: [.gitleaks](https://github.com/DariuszPorowski/github-action-gitleaks/tree/main/.gitleaks) path). You can override it by yours config using relative to `$GITHUB_WORKSPACE`.
+All inputs are optional. On `pull_request` events, the action scans the workspace using the two parents of the GitHub merge commit and `--no-merges --first-parent BASE...HEAD`. This overrides `source`, `log_opts`, and `no_git`. If either parent is unavailable, the step fails before scanning.
 
 ## Outputs
 
-| Name     | Description                                            |
-|----------|--------------------------------------------------------|
-| exitcode | Success (code: 0) or failure (code: 1) value from scan |
-| result   | Gitleaks result summary                                |
-| output   | Gitleaks log output                                    |
-| command  | Gitleaks executed command                              |
-| report   | Report file path                                       |
+| Name | Description |
+|------|-------------|
+| `exitcode` | Gitleaks exit code before applying `fail`. With the defaults, `1` can mean findings or a scan error. |
+| `result` | Scan summary. |
+| `output` | Standard output from Gitleaks. |
+| `command` | Shell-escaped Gitleaks command. |
+| `report` | Report path relative to the workspace, for example `gitleaks-report.json`. |
 
 ## Example usage
 
-> ⚠️ You must use `actions/checkout` before the `github-action-gitleaks` step. If you are using `actions/checkout@v4` you must specify a commit depth other than the default which is 1.
->
-> Using a `fetch-depth` of '0' clones the entire history. If you want to do a more efficient clone, use '2', but that is not guaranteed to work with pull requests.
+Run `actions/checkout` first. Use `fetch-depth: 0` for history scans so both parents of a pull request merge commit are available.
 
-### Pull Request with comment
+### Pull request with a summary comment
 
 ```yaml
----
 name: Secret Scan
 
-on:
-  pull_request:
-  push:
-    branches:
-      - main
+on: pull_request
 
-# allow one concurrency
-concurrency:
-  group: ${{ format('{0}-{1}-{2}-{3}-{4}', github.workflow, github.event_name, github.ref, github.base_ref, github.head_ref) }}
-  cancel-in-progress: true
+permissions:
+  contents: read
+  pull-requests: write
 
 jobs:
   gitleaks:
     runs-on: ubuntu-26.04
     steps:
-      - name: Checkout
-        uses: actions/checkout@v7
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
           persist-credentials: false
 
       - name: Run Gitleaks
         id: gitleaks
-        uses: DariuszPorowski/github-action-gitleaks@v2
+        uses: DariuszPorowski/github-action-gitleaks@v3
         with:
+          exit_code: 2
           fail: false
 
       - name: Post PR comment
+        if: steps.gitleaks.outputs.exitcode == '2' && github.event.pull_request.head.repo.full_name == github.repository
         uses: actions/github-script@v9
-        if: ${{ steps.gitleaks.outputs.exitcode == 1 && github.event_name == 'pull_request' }}
         with:
-          github-token: ${{ github.token }}
           script: |
-            const { GITLEAKS_RESULT, GITLEAKS_OUTPUT } = process.env
-            const output = `### ${GITLEAKS_RESULT}
-
-            <details><summary>Log output</summary>
-
-            ${GITLEAKS_OUTPUT}
-
-            </details>
-            `
-            github.rest.issues.createComment({
+            await github.rest.issues.createComment({
               ...context.repo,
               issue_number: context.issue.number,
-              body: output
+              body: 'Gitleaks found potential secrets. Review the scan results in GitHub Actions.'
             })
-        env:
-          GITLEAKS_RESULT: ${{ steps.gitleaks.outputs.result }}
-          GITLEAKS_OUTPUT: ${{ steps.gitleaks.outputs.output }}
 ```
 
-### With SARIF report
+### With a SARIF report
+
+Use these steps in a job with `contents: read` and `security-events: write` where [GitHub code scanning is available](https://docs.github.com/en/code-security/code-scanning/integrating-with-code-scanning/uploading-a-sarif-file-to-github).
 
 ```yaml
-- name: Checkout
-  uses: actions/checkout@v7
+- uses: actions/checkout@v7
   with:
     fetch-depth: 0
     persist-credentials: false
 
 - name: Run Gitleaks
   id: gitleaks
-  uses: DariuszPorowski/github-action-gitleaks@v2
+  uses: DariuszPorowski/github-action-gitleaks@v3
   with:
     report_format: sarif
+    exit_code: 2
     fail: false
 
-# (optional) It's just to see outputs from the Action
-# please note, the OUTPUT has to be passed via env vars!
-- name: Get the output from the gitleaks step
-  run: |
-    echo "exitcode: ${{ steps.gitleaks.outputs.exitcode }}"
-    echo "result: ${{ steps.gitleaks.outputs.result }}"
-    echo "command: ${{ steps.gitleaks.outputs.command }}"
-    echo "report: ${{ steps.gitleaks.outputs.report }}"
-    echo "output: ${GITLEAKS_OUTPUT}"
-  env:
-    GITLEAKS_OUTPUT: ${{ steps.gitleaks.outputs.output }}
-
-- name: Upload Gitleaks SARIF report to code scanning service
-  if: ${{ steps.gitleaks.outputs.exitcode == 1 }}
-  uses: github/codeql-action/upload-sarif@v3
+- name: Upload SARIF report
+  if: steps.gitleaks.outputs.exitcode == '2'
+  uses: github/codeql-action/upload-sarif@v4
   with:
     sarif_file: ${{ steps.gitleaks.outputs.report }}
 ```
 
-> ⚠️ SARIF file uploads for code scanning is not available for everyone. Read GitHub docs ([Uploading a SARIF file to GitHub](https://docs.github.com/en/code-security/code-scanning/integrating-with-code-scanning/uploading-a-sarif-file-to-github)) for more information.
+### With a JSON report and custom rules
 
-### With JSON report and custom rules config
+Treat scan reports as sensitive. Review who can access artifacts before uploading them.
 
 ```yaml
-- name: Checkout
-  uses: actions/checkout@v7
+- uses: actions/checkout@v7
   with:
     fetch-depth: 0
     persist-credentials: false
 
 - name: Run Gitleaks
   id: gitleaks
-  uses: DariuszPorowski/github-action-gitleaks@v2
+  uses: DariuszPorowski/github-action-gitleaks@v3
   with:
     config: MyGitleaksConfigs/MyGitleaksConfig.toml
 
-- name: Upload Gitleaks JSON report to artifacts
-  uses: actions/upload-artifact@v4
-  if: failure()
+- name: Upload JSON report
+  uses: actions/upload-artifact@v7
+  if: failure() && steps.gitleaks.outputs.report != ''
   with:
     name: gitleaks
     path: ${{ steps.gitleaks.outputs.report }}
 ```
 
-## Additional rules
+## Acknowledgments
 
-[Jesse Houwing](https://github.com/jessehouwing) provided a Gitleaks config with most of Microsoft's deprecated CredScan rules. Consider using it if you need to scan projects based on Microsoft technologies or Azure Cloud.
+Thanks to [Zachary Rice](https://github.com/zricethezav) for Gitleaks, [Jesse Houwing](https://github.com/jessehouwing) for the [Azure rules](.gitleaks/UDMSecretChecks.toml), [C.J. May](https://github.com/lawndoc), and [everyone who contributed](https://github.com/DariuszPorowski/github-action-gitleaks/graphs/contributors) to this action.
 
-- [UDMSecretChecks.toml](https://github.com/jessehouwing/gitleaks-azure/blob/main/UDMSecretChecksv8.toml)
+## How do I remove a secret from Git history?
 
-## Contributions
+Revoke or rotate the exposed credential first. Then follow GitHub's guide to [removing sensitive data from a repository](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository).
 
-If you have any feedback on `Gitleaks`, please reach out to [Zachary Rice (@zricethezav)](https://github.com/zricethezav) for creating and maintaining [Gitleaks](https://github.com/gitleaks/gitleaks).
-
-Any feedback on the Gitleaks config for Azure `UDMSecretChecks.toml` file is welcome. Follow Jesse Houwing's GitHub repo - [gitleaks-azure](https://github.com/jessehouwing/gitleaks-azure).
-
-Thanks to [C.J. May (@lawndoc)](https://github.com/lawndoc) for contributing 🤘
-
-Any feedback or contribution to this project is welcome!
-
-## How do I remove a secret from Git's history?
-
-[GitHub](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository) has a great article on this using the [BFG Repo Cleaner](https://rtyley.github.io/bfg-repo-cleaner/).
+[MIT license](LICENSE)
